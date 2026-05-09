@@ -115,24 +115,25 @@ def get_party_options(doctype, txt, searchfield, start, page_len, filters):
     
     else:
         # لـ Customer, Supplier, Employee
-        party_doctype_map = {
-            "Customer": "Customer",
-            "Supplier": "Supplier",
-            "Employee": "Employee"
+        party_fields = {
+            "Customer": ("Customer", "customer_name"),
+            "Supplier": ("Supplier", "supplier_name"),
+            "Employee": ("Employee", "employee_name")
         }
-        
-        party_doctype = party_doctype_map.get(party_type)
-        if not party_doctype:
+
+        party_config = party_fields.get(party_type)
+        if not party_config:
             return []
-        
+
+        party_doctype, title_field = party_config
         return frappe.db.sql("""
-            SELECT name, name 
+            SELECT name, {title_field}
             FROM `tab{0}`
             WHERE name LIKE %s 
-               OR customer_name LIKE %s
+               OR {title_field} LIKE %s
             ORDER BY name
             LIMIT %s, %s
-        """.format(party_doctype), (f"%{txt}%", f"%{txt}%", start, page_len))
+        """.format(party_doctype, title_field=title_field), (f"%{txt}%", f"%{txt}%", start, page_len))
 
 def validate_filters(filters):
     """التحقق من صحة الفلاتر"""

@@ -140,7 +140,7 @@ def execute(filters=None):
             credit = item["total_credit"]
 
 
-        account_url = f"/app/account/{item["name"].replace(" ", "%20")}"
+        account_url = f"/app/account/{item['name'].replace(' ', '%20')}"
 
         data.append(dict(
             key=acc_name,
