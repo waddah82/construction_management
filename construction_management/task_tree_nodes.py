@@ -3,6 +3,38 @@
 import frappe
 from frappe import _
 
+
+def _has_field(doctype, fieldname):
+    return frappe.get_meta(doctype).has_field(fieldname)
+
+
+def _first_existing_field(doctype, fieldnames):
+    for fieldname in fieldnames:
+        if _has_field(doctype, fieldname):
+            return fieldname
+    return None
+
+
+def _get_submitted_parent_docs(child_doctype, parent_doctype, parentfield, task_field, current_task_id):
+    if not task_field:
+        return []
+
+    return frappe.db.sql(
+        f"""
+        SELECT DISTINCT child.parent AS value, child.parent AS title, 0 AS expandable
+        FROM `tab{child_doctype}` child
+        INNER JOIN `tab{parent_doctype}` parent_doc ON parent_doc.name = child.parent
+        WHERE child.parenttype = %s
+          AND child.parentfield = %s
+          AND child.`{task_field}` = %s
+          AND parent_doc.docstatus = 1
+        ORDER BY child.parent
+        """,
+        (parent_doctype, parentfield, current_task_id),
+        as_dict=True,
+    )
+
+
 @frappe.whitelist()
 def get_custom_task_children(doctype, parent, task=None, project=None, is_root=False):
     """
@@ -36,11 +68,12 @@ def get_custom_task_children(doctype, parent, task=None, project=None, is_root=F
     if current_task_id and current_task_id not in ("All Tasks", "None", None, 'null'):
         
         # أ. جلب Timesheet (عبر Time Log Detail)
-        time_logs = frappe.get_all(
+        time_logs = _get_submitted_parent_docs(
             "Timesheet Detail",
-            filters={"task": current_task_id, "docstatus": 1},
-            fields=["parent as value", "parent as title", "0 as expandable"],
-            distinct=True
+            "Timesheet",
+            "time_logs",
+            _first_existing_field("Timesheet Detail", ["task", "custom_task", "custom_activity"]),
+            current_task_id,
         )
         for log in time_logs:
             log["doctype"] = "Timesheet"
@@ -49,11 +82,12 @@ def get_custom_task_children(doctype, parent, task=None, project=None, is_root=F
             tasks.append(log)
 
         # ب. جلب Expense Claim (عبر Expense Claim Detail)
-        expense_claims = frappe.get_all(
+        expense_claims = _get_submitted_parent_docs(
             "Expense Claim Detail",
-            filters={"task": current_task_id, "docstatus": 1},
-            fields=["parent as value", "parent as title", "0 as expandable"],
-            distinct=True
+            "Expense Claim",
+            "expenses",
+            _first_existing_field("Expense Claim Detail", ["task", "custom_task", "custom_activity"]),
+            current_task_id,
         )
         for claim in expense_claims:
             claim["doctype"] = "Expense Claim"
@@ -61,12 +95,13 @@ def get_custom_task_children(doctype, parent, task=None, project=None, is_root=F
             claim["is_leaf"] = True
             tasks.append(claim)
 
-        # ج. جلب Material Request (يفترض حقل 'task' في MR)
-        material_requests = frappe.get_list(
+        # ج. جلب Material Request عبر جدول الأصناف
+        material_requests = _get_submitted_parent_docs(
+            "Material Request Item",
             "Material Request",
-            filters={"task": current_task_id, "docstatus": 1},
-            fields=["name as value", "name as title", "0 as expandable"],
-            order_by="name",
+            "items",
+            _first_existing_field("Material Request Item", ["custom_activity", "task", "custom_task"]),
+            current_task_id,
         )
         for req in material_requests:
             req["doctype"] = "Material Request"

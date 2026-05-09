@@ -131,13 +131,13 @@ override_doctype_dashboards = {
 # ---------------
 # Hook on document methods and events
 
-# doc_events = {
-# 	"*": {
-# 		"on_update": "method",
-# 		"on_cancel": "method",
-# 		"on_trash": "method"
-# 	}
-# }
+doc_events = {
+	"Material Request": {
+		"validate": "construction_management.custom_api.material_request.validate_material_schedule_amounts",
+		"on_submit": "construction_management.custom_api.material_request.on_submit_material_request",
+		"on_cancel": "construction_management.custom_api.material_request.update_material_schedule_on_cancel",
+	}
+}
 
 # Scheduled Tasks
 # ---------------
